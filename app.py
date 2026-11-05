@@ -1,16 +1,18 @@
 """
 Digitale Fundkiste – schlanke, selbst-hostbare Web-App fuer eine Grundschule.
 
-Start (Entwicklung):   python app.py
-Produktion:            gunicorn -w 2 -b 127.0.0.1:8000 app:app   (hinter nginx)
+Start (Entwicklung):   python fk_migrate.py && python app.py
+Produktion:            Container, siehe PLATFORM.md (Gunicorn, gunicorn.conf.py)
 
 Konfiguration ueber Umgebungsvariablen (optional):
   FUNDKISTE_TEAM_KEY   geheimer Schluessel fuer den Team-Zugang
-                       (sonst wird beim ersten Start einer erzeugt und in
-                        data/team_key.txt gespeichert)
+  FUNDKISTE_TEAM_KEY_FILE  alternativ: Datei mit dem Schluessel
+                       (sonst data/team_key.txt; fk_migrate.py legt ihn an)
   FUNDKISTE_SCHULE     Name der Schule (Anzeige im Kopf)
   FUNDKISTE_RETENTION  Aufbewahrungsdauer in Tagen (Standard 60)
   FUNDKISTE_DATA       Datenverzeichnis (Standard ./data)
+  FUNDKISTE_BASE_URL   oeffentliche Adresse (z. B. https://fundkiste.schule.de)
+                       fuer den Team-QR-Code; ohne Angabe die Adresse der Anfrage
 """
 
 import os
@@ -20,6 +22,8 @@ import uuid
 import time
 import sqlite3
 import secrets
+import threading
+from urllib.parse import urlsplit
 from datetime import datetime, timezone, timedelta
 
 from flask import (
@@ -40,12 +44,12 @@ DB_PATH = os.path.join(DATA_DIR, "fundkiste.db")
 KEY_PATH = os.path.join(DATA_DIR, "team_key.txt")
 
 SCHULE = os.environ.get("FUNDKISTE_SCHULE", "GGS Niederkassel")
+BASE_URL = os.environ.get("FUNDKISTE_BASE_URL", "").strip().rstrip("/")
+SCHEMA_VERSION = 1
 RETENTION_DAYS = int(os.environ.get("FUNDKISTE_RETENTION", "60"))
 MAX_UPLOAD = 12 * 1024 * 1024          # 12 MB Rohbild
 PHOTO_MAX_EDGE = 1400                   # laengste Kante des gespeicherten Bilds
 PHOTO_QUALITY = 82
-
-os.makedirs(PHOTO_DIR, exist_ok=True)
 
 # Kategorien – einzige Quelle der Wahrheit. Farben werden auch im Frontend genutzt.
 CATEGORIES = [
@@ -61,23 +65,40 @@ CATEGORIES = [
 CATEGORY_KEYS = {c["key"] for c in CATEGORIES}
 
 
-def get_team_key() -> str:
-    """Team-Schluessel aus Env, Datei oder neu erzeugt."""
-    env = os.environ.get("FUNDKISTE_TEAM_KEY")
-    if env:
-        return env.strip()
-    if os.path.exists(KEY_PATH):
-        with open(KEY_PATH, "r", encoding="utf-8") as fh:
-            saved = fh.read().strip()
-            if saved:
-                return saved
-    new_key = secrets.token_urlsafe(9)
-    with open(KEY_PATH, "w", encoding="utf-8") as fh:
-        fh.write(new_key)
-    return new_key
+MIN_TEAM_KEY = 12   # bestehende Schluessel (token_urlsafe(9)) bleiben gueltig
 
 
-TEAM_KEY = get_team_key()
+def read_team_key():
+    """Team-Schluessel aus Env, *_FILE oder data/team_key.txt; None, wenn keiner da ist.
+
+    Erzeugt wird ein neuer Schluessel nur im expliziten Migrationsschritt (fk_migrate.py),
+    nie beim Import der App (mehrere Worker, schreibgeschuetzter Container)."""
+    env = os.environ.get("FUNDKISTE_TEAM_KEY", "").strip()
+    path = os.environ.get("FUNDKISTE_TEAM_KEY_FILE", "").strip()
+    if env and path:
+        raise RuntimeError("FUNDKISTE_TEAM_KEY und FUNDKISTE_TEAM_KEY_FILE nicht gleichzeitig setzen")
+    if not env:
+        path = path or KEY_PATH
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                env = fh.read().strip()
+        except FileNotFoundError:
+            return None
+    if len(env) < MIN_TEAM_KEY:
+        raise RuntimeError(f"Team-Schluessel zu kurz (mindestens {MIN_TEAM_KEY} Zeichen)")
+    return env
+
+
+TEAM_KEY = read_team_key()
+
+
+def team_key():
+    """Konfigurierter Schluessel; laedt nach, falls die App vor dem Migrationsschritt startete."""
+    global TEAM_KEY
+    if not TEAM_KEY:
+        TEAM_KEY = read_team_key()
+    return TEAM_KEY
+
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD
@@ -88,7 +109,7 @@ app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD
 
 def db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
+        g.db = sqlite3.connect(DB_PATH, timeout=10)
         g.db.row_factory = sqlite3.Row
     return g.db
 
@@ -100,37 +121,44 @@ def close_db(_exc):
         conn.close()
 
 
-def init_db():
-    conn = sqlite3.connect(DB_PATH)
-    conn.executescript(
-        """
-        CREATE TABLE IF NOT EXISTS items (
-            id         TEXT PRIMARY KEY,
-            category   TEXT NOT NULL,
-            note       TEXT NOT NULL DEFAULT '',
-            photo      TEXT,
-            created_at TEXT NOT NULL,
-            status     TEXT NOT NULL DEFAULT 'offen',
-            claimed_by TEXT NOT NULL DEFAULT ''
-        );
-        CREATE TABLE IF NOT EXISTS requests (
-            id         TEXT PRIMARY KEY,
-            text       TEXT NOT NULL,
-            category   TEXT,
-            contact    TEXT NOT NULL DEFAULT '',
-            created_at TEXT NOT NULL,
-            status     TEXT NOT NULL DEFAULT 'offen'
-        );
-        """
-    )
-    conn.commit()
-    # Migration: claimed_by für bestehende Datenbanken nachrüsten
+EXPECTED_COLUMNS = {
+    "items": {"id", "category", "note", "photo", "created_at", "status", "claimed_by"},
+    "requests": {"id", "text", "category", "contact", "created_at", "status"},
+}
+
+
+def schema_ready():
+    """Schema-Stand 1 mit genau den erwarteten Tabellen; ohne Migration False (kein Aufbau hier)."""
+    if not os.path.exists(DB_PATH):
+        return False
+    conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=5)
     try:
-        conn.execute("ALTER TABLE items ADD COLUMN claimed_by TEXT NOT NULL DEFAULT ''")
-        conn.commit()
-    except sqlite3.OperationalError:
-        pass  # Spalte existiert bereits
-    conn.close()
+        if conn.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
+            return False
+        for table, columns in EXPECTED_COLUMNS.items():
+            have = {row[1] for row in conn.execute(f'PRAGMA table_info("{table}")')}
+            if have != columns:
+                return False
+        return True
+    finally:
+        conn.close()
+
+
+_purge_lock = threading.Lock()
+_last_purge = 0.0
+PURGE_INTERVAL = 3600
+
+
+def purge_if_due():
+    """Aufbewahrungsfrist hoechstens stuendlich durchsetzen (frueher nur beim Neustart)."""
+    global _last_purge
+    if time.monotonic() - _last_purge < PURGE_INTERVAL or not _purge_lock.acquire(blocking=False):
+        return
+    try:
+        _last_purge = time.monotonic()
+        purge_old()
+    finally:
+        _purge_lock.release()
 
 
 def purge_old():
@@ -138,7 +166,7 @@ def purge_old():
     if RETENTION_DAYS <= 0:
         return
     cutoff = (datetime.now(timezone.utc) - timedelta(days=RETENTION_DAYS)).isoformat()
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
     rows = conn.execute(
         "SELECT id, photo FROM items WHERE created_at < ?", (cutoff,)
@@ -162,8 +190,17 @@ def now_iso() -> str:
 def require_team():
     """Prueft den Team-Schluessel aus Header oder Formularfeld (zeitkonstant)."""
     given = request.headers.get("X-Team-Key") or request.form.get("team_key") or ""
-    if not secrets.compare_digest(given, TEAM_KEY):
+    if not team_key() or not secrets.compare_digest(given, team_key()):
         abort(403)
+
+
+def valid_team_key(key):
+    return bool(team_key()) and secrets.compare_digest(key, team_key())
+
+
+def public_root():
+    """Basisadresse fuer absolute Links: konfiguriert, sonst die der Anfrage."""
+    return BASE_URL or request.url_root.rstrip("/")
 
 
 def _delete_photo(name):
@@ -188,6 +225,7 @@ def save_photo(file_storage) -> str:
     img = img.convert("RGB")                     # auch fuer PNG/HEIC-Wandlung
     img.thumbnail((PHOTO_MAX_EDGE, PHOTO_MAX_EDGE), Image.LANCZOS)
     name = f"{uuid.uuid4().hex}.jpg"
+    os.makedirs(PHOTO_DIR, exist_ok=True)
     out = os.path.join(PHOTO_DIR, name)
     # Speichern ganz ohne exif-Parameter => keine Standort-/Geraetedaten im Bild
     img.save(out, format="JPEG", quality=PHOTO_QUALITY, optimize=True)
@@ -220,6 +258,26 @@ def request_dict(row) -> dict:
 # Seiten
 # --------------------------------------------------------------------------
 
+@app.before_request
+def _housekeeping():
+    if request.endpoint not in ("health_live", "health_ready", "static"):
+        purge_if_due()
+
+
+@app.route("/health/live")
+def health_live():
+    return jsonify({"status": "ok"})
+
+
+@app.route("/health/ready")
+def health_ready():
+    try:
+        ready = schema_ready() and bool(team_key())
+    except sqlite3.Error:
+        ready = False
+    return jsonify({"status": "ready" if ready else "not-ready"}), (200 if ready else 503)
+
+
 @app.route("/")
 def eltern():
     return render_template("eltern.html", schule=SCHULE, categories=CATEGORIES)
@@ -227,7 +285,7 @@ def eltern():
 
 @app.route("/team/<key>")
 def team(key):
-    if not secrets.compare_digest(key, TEAM_KEY):
+    if not valid_team_key(key):
         abort(404)
     return render_template(
         "team.html", schule=SCHULE, categories=CATEGORIES, team_key=TEAM_KEY
@@ -236,9 +294,9 @@ def team(key):
 
 @app.route("/team/<key>/qr")
 def team_qr(key):
-    if not secrets.compare_digest(key, TEAM_KEY):
+    if not valid_team_key(key):
         abort(404)
-    team_url = request.url_root.rstrip("/") + url_for("team", key=TEAM_KEY)
+    team_url = public_root() + url_for("team", key=TEAM_KEY)
     return render_template("qr.html", schule=SCHULE, team_url=team_url)
 
 
@@ -247,6 +305,11 @@ def qr_png():
     """QR-Code als PNG fuer eine beliebige (per ?url= uebergebene) Adresse."""
     target = request.args.get("url", "")
     if not target:
+        abort(400)
+    # Nur Adressen dieser Fundkiste kodieren (kein offener QR-Dienst fuer beliebige Links).
+    own = urlsplit(public_root())
+    wanted = urlsplit(target)
+    if (wanted.scheme, wanted.netloc) != (own.scheme, own.netloc):
         abort(400)
     qr = qrcode.QRCode(box_size=10, border=2, error_correction=qrcode.constants.ERROR_CORRECT_M)
     qr.add_data(target)
@@ -419,10 +482,9 @@ def api_reset():
 # Start
 # --------------------------------------------------------------------------
 
-init_db()
-purge_old()
-
 if __name__ == "__main__":
+    if not schema_ready() or not team_key():
+        raise SystemExit("Zuerst 'python fk_migrate.py' ausfuehren (Datenbank und Team-Schluessel).")
     print("=" * 60)
     print(f"  Digitale Fundkiste – {SCHULE}")
     print(f"  Eltern:  http://127.0.0.1:5005/")

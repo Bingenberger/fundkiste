@@ -1,0 +1,9 @@
+.git
+.venv
+data
+__pycache__
+*.pyc
+*.db
+team_key.txt
+Archiv.zip
+.claude

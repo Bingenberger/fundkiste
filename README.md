@@ -18,6 +18,7 @@ Cloud, keine Konten. Läuft auf demselben Ubuntu wie deine Schulbefragung.
 cd fundkiste
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+python fk_migrate.py
 python app.py
 ```
 
@@ -43,7 +44,16 @@ Eigenen Schlüssel festlegen: Umgebungsvariable `FUNDKISTE_TEAM_KEY` setzen.
 
 ---
 
-## Produktivbetrieb (Ubuntu, hinter nginx)
+## Betrieb in der Schulplattform
+
+In der Schulplattform läuft die Fundkiste als Container; Einrichtung, Domain,
+Zertifikat und Sicherung übernimmt die Plattform. Den Team-Zugang zeigt
+`./install.sh app-setup fundkiste`. Details: [PLATFORM.md](PLATFORM.md).
+
+## Produktivbetrieb ohne Plattform (Ubuntu, hinter nginx)
+
+Vor dem ersten Start einmal `python fk_migrate.py` ausführen (legt Datenbank und
+Team-Schlüssel an, übernimmt bestehende Daten).
 
 Empfohlen unter `/opt/fundkiste`, analog zu `/opt/schulbefragung`.
 

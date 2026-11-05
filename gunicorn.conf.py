@@ -1,0 +1,10 @@
+bind = "0.0.0.0:8000"
+workers = 1
+threads = 4
+timeout = 60
+graceful_timeout = 30
+accesslog = None          # der Team-Schluessel steht in der URL; keine Zugriffsprotokolle
+errorlog = "-"
+worker_tmp_dir = "/tmp"
+forwarded_allow_ips = ""  # absolute Links kommen aus FUNDKISTE_BASE_URL, nicht aus Forwarded-Headern
+limit_request_line = 8190
