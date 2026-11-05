@@ -1,0 +1,9 @@
+# Laufzeitdaten und lokale Umgebung – nie committen
+data/
+.venv/
+__pycache__/
+*.pyc
+*.db
+team_key.txt
+Archiv.zip
+.claude/
