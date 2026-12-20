@@ -48,7 +48,7 @@ def test_legacy_database_and_short_key_are_adopted(env):
     app = migrated(env)
     client = app.app.test_client()
     items = client.get("/api/items").get_json()
-    assert items[0]["id"] == "a1" and items[0]["claimed_by"] == ""
+    assert items[0]["id"] == "a1" and "claimed_by" not in items[0]
     assert client.get("/team/AbCdEfGhIjKl").status_code == 200
     assert client.get("/api/requests").get_json()[0]["text"] == "Mütze"
     load("fk_migrate").main()                                # wiederholbar
@@ -106,3 +106,16 @@ def test_key_sources_are_exclusive(env, monkeypatch):
     monkeypatch.setenv("FUNDKISTE_TEAM_KEY_FILE", str(env / "k"))
     with pytest.raises(RuntimeError):
         load("app")
+
+
+def test_claimant_name_is_only_visible_to_the_team(env):
+    app = migrated(env)
+    client = app.app.test_client()
+    key = (env / "team_key.txt").read_text()
+    created = client.post("/api/items", headers={"X-Team-Key": key}, data={"category": "jacke"}).get_json()
+    assert "claimed_by" not in created or created["claimed_by"] in ("", None)
+    client.post(f"/api/items/{created['id']}/abholmeldung", json={"claimed_by": "Mia 2a"})
+    public = client.get("/api/items").get_json()
+    assert public[0]["status"] == "gemeldet" and "claimed_by" not in public[0]
+    assert "claimed_by" not in client.get("/api/items", headers={"X-Team-Key": "falsch"}).get_json()[0]
+    assert client.get("/api/items", headers={"X-Team-Key": key}).get_json()[0]["claimed_by"] == "Mia 2a"

@@ -232,16 +232,19 @@ def save_photo(file_storage) -> str:
     return name
 
 
-def item_dict(row) -> dict:
-    return {
+def item_dict(row, team=False) -> dict:
+    """Der Name aus der Abholmeldung ist nur fuer das Team bestimmt, nie fuer die oeffentliche Liste."""
+    item = {
         "id": row["id"],
         "category": row["category"],
         "note": row["note"],
         "photo": url_for("photo", name=row["photo"]) if row["photo"] else None,
         "created_at": row["created_at"],
         "status": row["status"],
-        "claimed_by": row["claimed_by"],
     }
+    if team:
+        item["claimed_by"] = row["claimed_by"]
+    return item
 
 
 def request_dict(row) -> dict:
@@ -348,7 +351,8 @@ def api_items():
         params.append(cat)
     sql += " ORDER BY created_at DESC"
     rows = db().execute(sql, params).fetchall()
-    return jsonify([item_dict(r) for r in rows])
+    team = valid_team_key(request.headers.get("X-Team-Key") or "")
+    return jsonify([item_dict(r, team) for r in rows])
 
 
 @app.route("/api/items", methods=["POST"])

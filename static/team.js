@@ -122,7 +122,7 @@
 
   async function loadItems() {
     try {
-      const items = await (await fetch('/api/items')).json();
+      const items = await (await fetch('/api/items', { headers: { 'X-Team-Key': TEAM_KEY } })).json();
       if (!items.length) {
         itemsEl.innerHTML = simpleEmpty('Noch nichts in der Kiste.');
         return;
