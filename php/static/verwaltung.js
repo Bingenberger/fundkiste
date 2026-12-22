@@ -29,6 +29,17 @@
     el.closest('form').querySelectorAll('input[name^="passwort"]').forEach(p => { p.type = el.checked ? 'text' : 'password'; });
   }));
 
+  // Prueft wie ein Fremder von aussen, ob der Datenordner geschuetzt ist
+  alle('[data-probe]', async el => {
+    try {
+      const r = await fetch(el.dataset.probe, { credentials: 'omit', cache: 'no-store' });
+      if (r.ok && (await r.text()).trim() === 'lesbar') {
+        el.querySelector('[data-probe-meldung]').hidden = false;
+        el.querySelector('h2').textContent = 'Bitte ansehen';
+      }
+    } catch (e) { /* nicht erreichbar ist genau richtig */ }
+  });
+
   alle('form', form => form.addEventListener('submit', e => {
     if (form.dataset.frage && !confirm(form.dataset.frage)) { e.preventDefault(); return; }
     const knopf = form.querySelector('[data-warten]');

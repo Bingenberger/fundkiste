@@ -195,6 +195,10 @@ function migrieren(PDO $db): void
     if (db_version($db) === SCHEMA_VERSION) {
         return;
     }
+    $pfad = (string) $db->query('PRAGMA database_list')->fetchAll()[0]['file'];
+    if (db_version($db) < SCHEMA_VERSION && db_spalten($db)) {
+        db_kopieren($db, dirname($pfad) . '/fundkiste-vor-update.db');
+    }
     $db->exec('BEGIN IMMEDIATE');
     try {
         $version = db_version($db);     // ein gleichzeitiger Aufruf kann schneller gewesen sein
@@ -203,12 +207,6 @@ function migrieren(PDO $db): void
         }
         if ($version < SCHEMA_VERSION) {
             $da = db_spalten($db);
-            if ($da) {
-                $pfad = (string) $db->query('PRAGMA database_list')->fetchAll()[0]['file'];
-                if (!copy($pfad, dirname($pfad) . '/fundkiste-vor-update.db')) {
-                    throw new SpeicherFehler('Vor der Aktualisierung konnte keine Kopie der Daten angelegt werden.');
-                }
-            }
             foreach (TABELLEN as $tabelle => $anlegen) {
                 if (!isset($da[$tabelle])) {
                     $db->exec($anlegen);
@@ -223,6 +221,39 @@ function migrieren(PDO $db): void
         $db->exec('COMMIT');
     } catch (Throwable $e) {
         $db->exec('ROLLBACK');
+        throw $e;
+    }
+}
+
+/**
+ * Kopiert alle Tabellen in eine neue Datei. Absichtlich ueber SQLite statt copy(): Schliesst PHP die
+ * Datenbankdatei selbst, verliert die offene Verbindung ihre Sperren.
+ */
+function db_kopieren(PDO $db, string $ziel): void
+{
+    $neu = $ziel . '.' . bin2hex(random_bytes(4)) . '.neu';
+    $db->exec('ATTACH ' . $db->quote($neu) . ' AS kopie');
+    try {
+        $db->exec('BEGIN');
+        $version = db_version($db);
+        $tabellen = $db->query("SELECT name, sql FROM main.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")->fetchAll();
+        foreach ($tabellen as $t) {
+            $name = '"' . str_replace('"', '""', $t['name']) . '"';
+            $db->exec(preg_replace('/^CREATE TABLE\s+/i', 'CREATE TABLE kopie.', $t['sql']));
+            $db->exec("INSERT INTO kopie.$name SELECT * FROM main.$name");
+        }
+        $db->exec("PRAGMA kopie.user_version = $version");
+        $db->exec('COMMIT');
+        $db->exec('DETACH kopie');
+        rename($neu, $ziel);
+    } catch (Throwable $e) {
+        try {
+            $db->exec('ROLLBACK');
+        } catch (PDOException) {
+            // keine offene Transaktion
+        }
+        $db->exec('DETACH kopie');
+        @unlink($neu);
         throw $e;
     }
 }

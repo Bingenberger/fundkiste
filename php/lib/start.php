@@ -30,6 +30,9 @@ function verteilen(bool $api): void
         $api ? json_antwort(['error' => 'Die Fundkiste ist noch nicht eingerichtet.'], 503)
             : einrichtung();
     }
+    if (isset($_GET['verwaltung'])) {
+        verwaltung();       // auch dann erreichbar, wenn mit den Daten etwas nicht stimmt
+    }
     aufraeumen_wenn_faellig();
     if ($api) {
         $methode = (string) $_SERVER['REQUEST_METHOD'];

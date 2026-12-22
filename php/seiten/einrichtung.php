@@ -48,6 +48,11 @@ kopf('Fundkiste einrichten', ['verwaltung.css']);
       <input class="input" type="password" id="passwort2" name="passwort2" minlength="10" required autocomplete="new-password">
     </div>
     <label class="v-haken"><input type="checkbox" data-zeige-passwort> Passwort anzeigen</label>
+    <details class="v-details">
+      <summary>Ich habe schon eine Sicherung und ziehe um</summary>
+      <p class="v-text">Die Sicherungsdatei (ZIP) der bisherigen Fundkiste auswählen. Einträge, Fotos und Team-Zugang werden übernommen.</p>
+      <input class="input" type="file" name="sicherung" accept=".zip" aria-label="Sicherungsdatei">
+    </details>
     <button class="btn btn-primary btn-block" data-warten="Wird eingerichtet …">Fundkiste einrichten</button>
   </form>
   <?php endif ?>

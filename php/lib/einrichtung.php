@@ -16,8 +16,9 @@ function einrichtung(): never
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             einrichten();
+            als_angemeldet_merken();
             seite('fertig');
-        } catch (EingabeFehler | BildFehler | SpeicherFehler $e) {
+        } catch (EingabeFehler | BildFehler | SicherungFehler | SpeicherFehler $e) {
             $fehler = $e->getMessage();
         } catch (UploadZuGross) {
             $fehler = upload_zu_gross_text();
@@ -35,7 +36,18 @@ function einrichten(): void
     $passwort = passwort_eingabe();
     $logo = upload('logo');
     $logo = $logo === null ? null : logo_als_png($logo);
-    daten_anlegen($config, $passwort);
+    $sicherung = upload('sicherung');
+    $ordner = daten_anlegen($config, $passwort);
+    if ($sicherung !== null) {
+        try {
+            sicherung_einspielen($sicherung);
+            @unlink("$ordner/vor-dem-einspielen.zip");      // war nur die leere neue Fundkiste
+        } catch (Throwable $e) {
+            db_schliessen();
+            ordner_loeschen($ordner);
+            throw $e;
+        }
+    }
     if ($logo !== null) {
         config_speichern(logo_speichern($logo) + config());
     }

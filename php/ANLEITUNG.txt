@@ -1,1 +1,73 @@
-Anleitung folgt.
+DIGITALE FUNDKISTE FÜR NORMALEN WEBSPACE
+========================================
+
+Was wird gebraucht?
+  - Webspace mit PHP 8.1 oder neuer (hat heute fast jeder Hoster)
+  - ein FTP-Programm, zum Beispiel FileZilla
+  Eine Datenbank muss beim Hoster NICHT angelegt werden.
+
+
+1. EINRICHTEN (etwa 10 Minuten)
+-------------------------------
+  1. Die ZIP-Datei auf dem Computer entpacken. Es entsteht der Ordner "fundkiste".
+  2. Den ganzen Ordner "fundkiste" mit dem FTP-Programm auf den Webspace laden.
+  3. Gleich danach im Browser öffnen:
+         https://www.eure-schule.de/fundkiste/
+     Bitte nicht liegen lassen: Wer die Seite zuerst öffnet, richtet sie ein.
+  4. Die Seite prüft den Webspace. Fehlt etwas, steht dabei, was zu tun ist.
+  5. Schulname und Passwort eintragen, fertig.
+     Danach erscheinen der QR-Code für das Team und die Adresse für die Eltern.
+
+
+2. VERWALTEN
+------------
+  https://www.eure-schule.de/fundkiste/?verwaltung
+  Dort: QR-Code drucken, neuen Team-Link erzeugen, Schulname und Logo ändern,
+  Sicherung herunterladen und einspielen, Passwort ändern.
+  Oben steht immer, ob alles in Ordnung ist.
+
+
+3. SICHERN
+----------
+  In der Verwaltung auf "Sicherung herunterladen" klicken, am besten einmal im
+  Monat. Die Datei enthält auch Namen von Familien und den Team-Zugang. Bitte nur
+  auf einem Schulrechner ablegen.
+
+
+4. AUF EINE NEUE FASSUNG AKTUALISIEREN
+--------------------------------------
+  1. In der Verwaltung eine Sicherung herunterladen.
+  2. Die neue ZIP-Datei entpacken.
+  3. Den Ordner "fundkiste" über den vorhandenen laden und "Überschreiben" wählen.
+  Einträge, Fotos und Einstellungen bleiben erhalten.
+  WICHTIG: Den Ordner auf dem Webspace vorher NICHT löschen. Darin liegt der
+  Unterordner "daten-...", in dem alle Einträge stehen.
+
+
+5. PASSWORT VERGESSEN
+---------------------
+  1. Auf dem Computer eine Textdatei "passwort-vergessen.txt" anlegen und nur das
+     neue Passwort hineinschreiben (mindestens 10 Zeichen, ohne Umlaute).
+  2. Die Datei per FTP in den Unterordner laden, dessen Name mit "daten-" beginnt.
+  3. Die Verwaltung öffnen und mit dem neuen Passwort anmelden.
+     Die Textdatei löscht sich von selbst.
+
+
+6. UMZIEHEN
+-----------
+  Von einem anderen Webspace: dort eine Sicherung herunterladen. Bei der neuen
+  Einrichtung "Ich habe schon eine Sicherung und ziehe um" öffnen und sie auswählen.
+
+  Von der Python-Version: die Fundkiste anhalten, den Ordner "data" als ZIP
+  packen und genauso auswählen.
+
+  Ausgehängte QR-Codes gelten nur weiter, wenn die Internetadresse gleich bleibt.
+  Sonst in der Verwaltung den QR-Code neu drucken.
+
+
+DATENSCHUTZ
+-----------
+  Aus Fotos werden Standort- und Gerätedaten entfernt. Alte Einträge werden nach
+  der eingestellten Zeit gelöscht, sobald jemand die Fundkiste öffnet. Namen aus
+  Suchanzeigen und Abholmeldungen sieht nur das Team. Es werden keine Daten an
+  andere Anbieter übertragen; Schriften liegen auf dem eigenen Webspace.
