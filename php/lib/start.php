@@ -28,7 +28,7 @@ function verteilen(bool $api): void
 {
     if (daten_ordner() === null) {
         $api ? json_antwort(['error' => 'Die Fundkiste ist noch nicht eingerichtet.'], 503)
-            : meldung_seite(503, 'Noch nicht eingerichtet', 'Die Einrichtung folgt.');
+            : einrichtung();
     }
     aufraeumen_wenn_faellig();
     if ($api) {
@@ -42,6 +42,9 @@ function verteilen(bool $api): void
     if (isset($_GET['foto'])) {
         foto_ausliefern(abfrage('foto'));
     }
+    if (isset($_GET['logo'])) {
+        logo_ausliefern();
+    }
     if (isset($_GET['alt'])) {
         // /team/SCHLUESSEL der Python-Version (siehe .htaccess)
         header('Location: ' . rtrim(dirname((string) $_SERVER['SCRIPT_NAME']), '/') . '/?team=' . rawurlencode(abfrage('alt')), true, 302);
@@ -51,7 +54,7 @@ function verteilen(bool $api): void
         if (!ist_team(abfrage('team'))) {
             nicht_gefunden();
         }
-        seite('team');
+        seite(isset($_GET['qr']) ? 'qr' : 'team');
     }
     seite('eltern');
 }

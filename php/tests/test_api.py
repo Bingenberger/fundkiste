@@ -5,7 +5,7 @@ from pathlib import Path
 from basis import PHP, UNTERORDNER, WEB, Browser, Fundkiste
 
 
-class Api(Fundkiste):
+class ApiHilfe:
     def setUp(self):
         super().setUp()
         self.anlegen()
@@ -23,6 +23,8 @@ class Api(Fundkiste):
         return self.api("/api/items", felder={"category": "jacke", **felder}, headers=self.team,
                         dateien={"photo": (name, foto)} if foto else None)
 
+
+class Api(ApiHilfe, Fundkiste):
     def test_fund_anlegen_und_abholen(self):
         r = self.neu(note="  blau <b>  ")
         self.assertEqual(r.status, 201, r.text)
@@ -93,6 +95,20 @@ class Api(Fundkiste):
         self.assertEqual((self.liste(), self.liste("requests")), ([], []))
         self.assertEqual(self.sh(f"ls {self.ordner}/photos"), b"")
 
+    def test_frist_loescht_eintrag_und_foto(self):
+        foto = self.neu(self.bild(50, 50), note="uralt").json()["photo"]
+        self.neu(note="frisch")
+        self.api("/api/requests", js={"text": "uralt"})
+        self.sql("UPDATE items SET created_at='2000-01-01T00:00:00+00:00' WHERE note='uralt'",
+                 "UPDATE requests SET created_at='2000-01-01T00:00:00+00:00'")
+        self.assertEqual(len(self.liste()), 2)      # in dieser Stunde wurde schon aufgeraeumt
+        self.sh(f"touch -d '2 hours ago' {self.ordner}/aufgeraeumt")
+        self.assertEqual([i["note"] for i in self.liste()], ["frisch"])
+        self.assertEqual(self.liste("requests"), [])
+        self.assertEqual(self.b.get(foto).status, 404)
+
+
+class Fotos(ApiHilfe, Fundkiste):
     def groesse(self, pfad):
         """Breite, Hoehe und Farbe oben links des ausgelieferten Fotos."""
         r = self.b.get(pfad)
@@ -141,18 +157,6 @@ class Api(Fundkiste):
     def test_foto_name_kann_nicht_ausbrechen(self):
         for name in ("../team_key.txt", "..%2Fteam_key.txt", ".", "gibtsnicht.jpg"):
             self.assertEqual(self.b.get("index.php?foto=" + name).status, 404, name)
-
-    def test_frist_loescht_eintrag_und_foto(self):
-        foto = self.neu(self.bild(50, 50), note="uralt").json()["photo"]
-        self.neu(note="frisch")
-        self.api("/api/requests", js={"text": "uralt"})
-        self.sql("UPDATE items SET created_at='2000-01-01T00:00:00+00:00' WHERE note='uralt'",
-                 "UPDATE requests SET created_at='2000-01-01T00:00:00+00:00'")
-        self.assertEqual(len(self.liste()), 2)      # in dieser Stunde wurde schon aufgeraeumt
-        self.sh(f"touch -d '2 hours ago' {self.ordner}/aufgeraeumt")
-        self.assertEqual([i["note"] for i in self.liste()], ["frisch"])
-        self.assertEqual(self.liste("requests"), [])
-        self.assertEqual(self.b.get(foto).status, 404)
 
 
 class Seiten(Fundkiste):
