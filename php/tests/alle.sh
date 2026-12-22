@@ -8,7 +8,7 @@ docker image inspect "fk-test:$V" >/dev/null 2>&1 || docker build -q --build-arg
 [ "${OHNE_BAUEN:-}" ] || sh ../bauen.sh
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 for f in ${*:-test_*.py}; do
-  ( python3 -m unittest -v "${f%.py}" >"$T/$f.log" 2>&1; echo $? >"$T/$f.rc" ) &
+  ( python3 -m unittest -v "${f%.py}" >"$T/$f.log" 2>&1 && echo 0 >"$T/$f.rc" || echo 1 >"$T/$f.rc" ) &
 done
 wait
 rc=0

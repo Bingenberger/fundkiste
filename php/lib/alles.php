@@ -4,6 +4,6 @@ declare(strict_types=1);
 
 define('WURZEL', dirname(__DIR__));
 
-foreach (['speicher'] as $baustein) {
+foreach (['speicher', 'fotos', 'ansicht', 'api', 'start'] as $baustein) {
     require_once __DIR__ . "/$baustein.php";
 }
