@@ -75,7 +75,7 @@
              Abholmeldung eingegangen</div>`
         : '';
       const claimBtn = isGemeldet ? ''
-        : `<button class="card-claim-btn" data-act="claim" data-id="${it.id}">Das gehört uns – abgeholt</button>`;
+        : `<button class="card-claim-btn" data-act="claim" data-id="${it.id}">Das gehört uns</button>`;
       return `<article class="card${isGemeldet ? ' card-claimed' : ''}" style="animation-delay:${Math.min(idx * 30, 300)}ms">
         <div class="card-photo">${photo}${badge}</div>
         <div class="card-body">

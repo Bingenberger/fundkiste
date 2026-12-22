@@ -62,6 +62,16 @@ kopf('Verwaltung · Fundkiste', ['verwaltung.css']);
       <label for="aufbewahrung">Einträge automatisch löschen nach</label>
       <select class="input" id="aufbewahrung" name="aufbewahrung"><?= fristen_auswahl((int) $config['aufbewahrung']) ?></select>
     </div>
+    <div class="field">
+      <label for="abholung">Wo und wann abholen? <span class="opt">(sehen alle Eltern)</span></label>
+      <input class="input" type="text" id="abholung" name="abholung" maxlength="200" placeholder="z. B. Sekretariat, 8 bis 12 Uhr" value="<?= h($config['abholung'] ?? '') ?>">
+    </div>
+    <?php foreach (['impressum' => 'Link zum Impressum', 'datenschutz' => 'Link zur Datenschutzerklärung'] as $feld => $name): ?>
+    <div class="field">
+      <label for="<?= $feld ?>"><?= $name ?> <span class="opt">(meist auf der Schulhomepage)</span></label>
+      <input class="input" type="text" inputmode="url" id="<?= $feld ?>" name="<?= $feld ?>" maxlength="500" placeholder="https://www.eure-schule.de/<?= $feld ?>" value="<?= h($config[$feld] ?? '') ?>">
+    </div>
+    <?php endforeach ?>
     <button class="btn btn-primary">Speichern</button>
   </form>
 

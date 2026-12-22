@@ -58,7 +58,8 @@ function verwaltung_aktion(string $aktion): string
 {
     switch ($aktion) {
         case 'einstellungen':
-            $neu = ['schule' => schulname_eingabe(), 'aufbewahrung' => frist_eingabe()];
+            $neu = ['schule' => schulname_eingabe(), 'aufbewahrung' => frist_eingabe(), 'abholung' => text($_POST, 'abholung', 200),
+                'impressum' => link_eingabe('impressum', 'Impressum'), 'datenschutz' => link_eingabe('datenschutz', 'Datenschutzerklärung')];
             $logo = upload('logo');
             if ($logo !== null) {
                 $neu += logo_speichern(logo_als_png($logo));

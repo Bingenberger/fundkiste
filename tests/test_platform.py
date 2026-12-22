@@ -1,6 +1,8 @@
 import io
 import os
+import re
 import sqlite3
+import sys
 
 import pytest
 from PIL import Image
@@ -119,3 +121,33 @@ def test_claimant_name_is_only_visible_to_the_team(env):
     assert public[0]["status"] == "gemeldet" and "claimed_by" not in public[0]
     assert "claimed_by" not in client.get("/api/items", headers={"X-Team-Key": "falsch"}).get_json()[0]
     assert client.get("/api/items", headers={"X-Team-Key": key}).get_json()[0]["claimed_by"] == "Mia 2a"
+
+
+def test_pages_load_nothing_from_other_servers(env):
+    client = migrated(env).app.test_client()
+    key = (env / "team_key.txt").read_text()
+    for path in ("/", f"/team/{key}", f"/team/{key}/qr"):
+        html = client.get(path).get_data(as_text=True)
+        sources = re.findall(r'<(?:link|script|img)[^>]*(?:href|src)="([^"]+)"', html)
+        assert sources and not [s for s in sources if s.startswith(("http", "//"))], path
+        assert "/static/schriften.css" in sources
+    fonts = re.findall(r"url\(([^)]+)\)", client.get("/static/schriften.css").get_data(as_text=True))
+    assert fonts and all(client.get("/static/" + f).status_code == 200 for f in fonts)
+
+
+def test_pickup_hint_and_legal_links(env, monkeypatch):
+    html = migrated(env).app.test_client().get("/").get_data(as_text=True)
+    assert "Impressum" not in html and "abholhinweis" not in html
+    monkeypatch.setenv("FUNDKISTE_ABHOLUNG", "Sekretariat <b>")
+    monkeypatch.setenv("FUNDKISTE_IMPRESSUM", "https://schule.example/impressum")
+    monkeypatch.setenv("FUNDKISTE_DATENSCHUTZ", "https://schule.example/ds")
+    sys.modules.pop("app")
+    html = load("app").app.test_client().get("/").get_data(as_text=True)
+    assert html.count("Sekretariat &lt;b&gt;") == 2
+    assert 'href="https://schule.example/impressum"' in html and 'href="https://schule.example/ds"' in html
+
+
+def test_unusable_legal_link_is_refused(env, monkeypatch):
+    monkeypatch.setenv("FUNDKISTE_IMPRESSUM", "javascript:alert(1)")
+    with pytest.raises(RuntimeError):
+        load("app")

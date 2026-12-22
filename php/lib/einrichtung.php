@@ -86,6 +86,19 @@ function frist_eingabe(): int
     return (int) $frist;
 }
 
+/** Adresse fuer die Fusszeile; leer = kein Link. "www.…" wird ergaenzt, anderes als http(s) abgelehnt. */
+function link_eingabe(string $feld, string $name): string
+{
+    $adresse = text($_POST, $feld, 500);
+    if (preg_match('~^[\pL\d-]+(\.[\pL\d-]+)+(/|$)~u', $adresse)) {
+        $adresse = "https://$adresse";
+    }
+    if ($adresse !== '' && !preg_match('~^https?://[^\s/"<>]+\.[^\s"<>]+$~iu', $adresse)) {
+        throw new EingabeFehler("$name: Bitte die vollständige Adresse der Seite eintragen, zum Beispiel https://www.eure-schule.de/seite.");
+    }
+    return $adresse;
+}
+
 function passwort_eingabe(): string
 {
     $passwort = is_string($_POST['passwort'] ?? null) ? trim($_POST['passwort']) : '';

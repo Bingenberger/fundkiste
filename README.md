@@ -126,6 +126,9 @@ location / {
 | `FUNDKISTE_SCHULE`   | Schulname im Kopf der Seite                 | GGS Niederkassel  |
 | `FUNDKISTE_TEAM_KEY` | geheimer Team-Schlüssel                     | wird erzeugt      |
 | `FUNDKISTE_RETENTION`| Aufbewahrungsdauer in Tagen (0 = aus)       | 60                |
+| `FUNDKISTE_ABHOLUNG` | Hinweis für Eltern, z. B. „Sekretariat, 8 bis 12 Uhr“ | –       |
+| `FUNDKISTE_IMPRESSUM`| Link zum Impressum (`https://…`)            | –                 |
+| `FUNDKISTE_DATENSCHUTZ`| Link zur Datenschutzerklärung (`https://…`) | –               |
 | `FUNDKISTE_DATA`     | Datenverzeichnis (DB + Fotos)               | `./data`          |
 
 ---

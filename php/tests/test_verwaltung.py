@@ -88,6 +88,28 @@ class Verwaltung(Hilfe, Fundkiste):
         self.assertNotIn("brand-logo", self.b.get().text)
         self.assertIn("Namen der Schule", self.aktion("einstellungen", schule="", aufbewahrung="0").text)
 
+    def test_abholhinweis_und_pflichtlinks(self):
+        vorher = self.b.get().text
+        self.assertNotIn("Impressum", vorher)                  # ohne Angaben (auch nach einem Update) erscheint nichts
+        self.assertNotIn("abholhinweis", vorher)
+        self.anmelden()
+        self.aktion("einstellungen", schule="S", aufbewahrung="60", abholung="Sekretariat, 8 bis 12 Uhr <b>",
+                    impressum="www.schule.example/impressum", datenschutz="https://schule.example/ds?a=1&b=2")
+        seite = self.b.get().text
+        self.assertEqual(seite.count("Sekretariat, 8 bis 12 Uhr &lt;b&gt;"), 2)      # Liste und Abholmeldung
+        self.assertIn('href="https://www.schule.example/impressum"', seite)
+        self.assertIn('href="https://schule.example/ds?a=1&amp;b=2"', seite)
+        self.assertIn('value="www.schule.example/impressum"'.replace("www", "https://www"), self.b.get("?verwaltung").text)
+        self.aktion("einstellungen", schule="S", aufbewahrung="60", abholung="", impressum="", datenschutz="")
+        self.assertNotIn("Impressum", self.b.get().text)
+
+    def test_unbrauchbare_links_werden_abgelehnt(self):
+        self.anmelden()
+        for link in ("javascript:alert(1)", "siehe Homepage", "https://", "ftp://schule.example/x", "impressum"):
+            r = self.aktion("einstellungen", schule="Neu", aufbewahrung="60", impressum=link)
+            self.assertIn("vollständige Adresse", r.text, link)
+            self.assertEqual(self.php('echo config()["schule"];'), "Testschule", link)
+
     def test_neuer_team_link(self):
         self.anmelden()
         self.aktion("neuer_link")

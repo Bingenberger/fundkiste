@@ -149,14 +149,23 @@ input, textarea { font-family: inherit; }
   width: 9px; height: 9px; border-radius: 50%; flex: none;
 }
 .chip[aria-pressed="true"] {
+  background: var(--ink);
   color: #fff;
   border-color: transparent;
 }
+
+.chip[aria-pressed="true"] .dot { background: #fff !important; }   /* Farbe steht im style-Attribut */
 
 /* ---- Inhalt ------------------------------------------------------------- */
 
 main { max-width: 760px; margin: 0 auto; padding: 4px 18px 120px; }
 .view[hidden] { display: none; }
+.abholhinweis {
+  background: color-mix(in srgb, var(--accent) 18%, #fff); border-radius: 13px;
+  padding: 11px 15px; margin: 12px 0; font-size: .92rem; overflow-wrap: anywhere;
+}
+.fusszeile { display: flex; justify-content: center; gap: 22px; margin-top: 34px; font-size: .86rem; }
+.fusszeile a { color: var(--ink-soft); padding: 8px 4px; }
 
 /* Fundstück-Raster */
 .grid {
@@ -248,6 +257,7 @@ main { max-width: 760px; margin: 0 auto; padding: 4px 18px 120px; }
   font-size: .96rem;
   transition: transform .12s, filter .15s, background .15s;
 }
+.btn[hidden] { display: none; }
 .btn:active { transform: scale(.97); }
 .btn svg { width: 19px; height: 19px; }
 .btn-primary { background: var(--ink); color: #fff; }

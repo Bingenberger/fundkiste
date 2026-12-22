@@ -23,6 +23,7 @@ Was wird gebraucht?
 ------------
   https://www.eure-schule.de/fundkiste/?verwaltung
   Dort: QR-Code drucken, neuen Team-Link erzeugen, Schulname und Logo ändern,
+  Abholzeiten, Impressum und Datenschutzerklärung eintragen,
   Sicherung herunterladen und einspielen, Passwort ändern.
   Oben steht immer, ob alles in Ordnung ist.
 
@@ -69,7 +70,8 @@ Was wird gebraucht?
   Sind alte Einträge dabei, hält die Fundkiste das automatische Löschen an und sagt
   das auch. Danach in den Einstellungen die gewünschte Zeit wählen.
 
-  Schulname, Logo und Passwort sind nicht in der Sicherung und werden neu eingegeben.
+  Passwort und Einstellungen (Schulname, Logo, Abholzeiten, Links) sind nicht in der
+  Sicherung und werden neu eingegeben.
 
   Ausgehängte QR-Codes gelten nur weiter, wenn die Internetadresse gleich bleibt.
   Sonst in der Verwaltung den QR-Code neu drucken.

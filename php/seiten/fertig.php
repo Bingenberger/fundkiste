@@ -28,7 +28,7 @@ kopf('Fundkiste ist fertig', ['verwaltung.css']);
 
   <section class="v-kasten">
     <h2>3. Für später</h2>
-    <p class="v-text">Einstellungen, Sicherung und neuer Team-Link stehen in der Verwaltung. Am besten jetzt ein Lesezeichen setzen.</p>
+    <p class="v-text">Einstellungen, Sicherung und neuer Team-Link stehen in der Verwaltung. Dort bitte auch Abholzeiten, Impressum und Datenschutzerklärung eintragen. Am besten jetzt ein Lesezeichen setzen.</p>
     <div class="qr-url" data-adresse="?verwaltung"></div>
     <div class="v-knoepfe"><a class="btn btn-primary" href="?verwaltung">Zur Verwaltung</a></div>
   </section>

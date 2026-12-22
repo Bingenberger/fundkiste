@@ -6,9 +6,7 @@
   <meta name="theme-color" content="#84ACCE">
   <meta name="robots" content="noindex">
   <title>Team · Fundkiste</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;750&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='schriften.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body data-categories='{{ categories | tojson }}' data-team-key="{{ team_key }}">

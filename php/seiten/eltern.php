@@ -1,6 +1,9 @@
 <?php
 defined('WURZEL') || exit;
 $config = config();
+$abholung = ($config['abholung'] ?? '') === '' ? ''
+    : '<p class="abholhinweis"><strong>Abholung:</strong> ' . h($config['abholung']) . '</p>';
+$links = array_filter(['Impressum' => $config['impressum'] ?? '', 'Datenschutz' => $config['datenschutz'] ?? '']);
 kopf('Fundkiste · ' . $config['schule'], [], kategorien_attribut(), true);
 ?>
   <header class="topbar">
@@ -19,12 +22,18 @@ kopf('Fundkiste · ' . $config['schule'], [], kategorien_attribut(), true);
   </header>
 
   <main>
+    <?= $abholung ?>
     <section class="view" id="view-funde">
       <div id="funde-list"><div class="loading">Wird geladen …</div></div>
     </section>
     <section class="view" id="view-suche" hidden>
       <div id="suche-list"><div class="loading">Wird geladen …</div></div>
     </section>
+    <?php if ($links): ?>
+    <footer class="fusszeile">
+      <?php foreach ($links as $name => $adresse): ?><a href="<?= h($adresse) ?>"><?= $name ?></a> <?php endforeach ?>
+    </footer>
+    <?php endif ?>
   </main>
 
   <button class="btn btn-accent fab" id="fab-suche" hidden>
@@ -60,6 +69,7 @@ kopf('Fundkiste · ' . $config['schule'], [], kategorien_attribut(), true);
     <div class="sheet-handle"></div>
     <h2 id="claim-title">Abholung melden</h2>
     <p class="sub">Das Team sieht deine Meldung und entfernt den Eintrag nach kurzer Prüfung.</p>
+    <?= $abholung ?>
     <div class="field">
       <label for="claim-contact">Name / Klasse <span class="opt">(optional, sieht nur das Team)</span></label>
       <input class="input" id="claim-contact" maxlength="120" placeholder="z. B. Familie Müller, Klasse 3a">

@@ -10,6 +10,8 @@ Konfiguration ueber Umgebungsvariablen (optional):
                        (sonst data/team_key.txt; fk_migrate.py legt ihn an)
   FUNDKISTE_SCHULE     Name der Schule (Anzeige im Kopf)
   FUNDKISTE_RETENTION  Aufbewahrungsdauer in Tagen (Standard 60)
+  FUNDKISTE_ABHOLUNG   Hinweis fuer Eltern, wo und wann abgeholt wird (optional)
+  FUNDKISTE_IMPRESSUM, FUNDKISTE_DATENSCHUTZ   Adressen fuer die Fusszeile (optional)
   FUNDKISTE_DATA       Datenverzeichnis (Standard ./data)
   FUNDKISTE_BASE_URL   oeffentliche Adresse (z. B. https://fundkiste.schule.de)
                        fuer den Team-QR-Code; ohne Angabe die Adresse der Anfrage
@@ -47,9 +49,22 @@ SCHULE = os.environ.get("FUNDKISTE_SCHULE", "GGS Niederkassel")
 BASE_URL = os.environ.get("FUNDKISTE_BASE_URL", "").strip().rstrip("/")
 SCHEMA_VERSION = 1
 RETENTION_DAYS = int(os.environ.get("FUNDKISTE_RETENTION", "60"))
+ABHOLUNG = os.environ.get("FUNDKISTE_ABHOLUNG", "").strip()
 MAX_UPLOAD = 12 * 1024 * 1024          # 12 MB Rohbild
 PHOTO_MAX_EDGE = 1400                   # laengste Kante des gespeicherten Bilds
 PHOTO_QUALITY = 82
+
+
+def link_setting(name):
+    """Adresse aus der Umgebung; leer = kein Link. Nur http(s), damit kein Skript in die Seite gelangt."""
+    url = os.environ.get(name, "").strip()
+    if url and not re.fullmatch(r"https?://[^\s\"<>]+", url, re.I):
+        raise RuntimeError(f"{name} muss eine vollstaendige Adresse sein (https://...)")
+    return url
+
+
+IMPRESSUM = link_setting("FUNDKISTE_IMPRESSUM")
+DATENSCHUTZ = link_setting("FUNDKISTE_DATENSCHUTZ")
 
 # Kategorien – einzige Quelle der Wahrheit. Farben werden auch im Frontend genutzt.
 CATEGORIES = [
@@ -283,7 +298,8 @@ def health_ready():
 
 @app.route("/")
 def eltern():
-    return render_template("eltern.html", schule=SCHULE, categories=CATEGORIES)
+    return render_template("eltern.html", schule=SCHULE, categories=CATEGORIES, abholung=ABHOLUNG,
+                           impressum=IMPRESSUM, datenschutz=DATENSCHUTZ)
 
 
 @app.route("/team/<key>")
