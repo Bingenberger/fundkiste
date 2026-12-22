@@ -5,6 +5,8 @@ declare(strict_types=1);
 const SCHEMA_VERSION = 1;
 const AUFRAEUM_ABSTAND = 3600;
 const MIN_TEAM_KEY = 12;
+const KOPIEN_TAGE = 30;
+const KOPIEN = '/^(vor-dem-einspielen-.*\.zip|fundkiste-vor-update\.db|beschaedigt-.*)$/';
 const CONFIG_KOPF = "<?php http_response_code(403); exit; ?>\n";
 
 // Gleiche Liste wie CATEGORIES in app.py (ein Test vergleicht beide).
@@ -285,6 +287,7 @@ function aufraeumen_wenn_faellig(): void
     }
     touch($marke);
     clearstatcache();
+    kopien_loeschen(KOPIEN_TAGE);
     $tage = (int) config()['aufbewahrung'];
     if ($tage <= 0) {
         return;
@@ -297,6 +300,23 @@ function aufraeumen_wenn_faellig(): void
     }
     db()->prepare('DELETE FROM items WHERE created_at < ?')->execute([$grenze]);
     db()->prepare('DELETE FROM requests WHERE created_at < ?')->execute([$grenze]);
+}
+
+/** Entfernt aufgehobene fruehere Staende; sie enthalten Namen und Fotos und duerfen nicht ewig bleiben. */
+function kopien_loeschen(int $aelter_als_tage): void
+{
+    foreach (dateien((string) daten_ordner(), KOPIEN) as $pfad) {
+        if ((int) filemtime($pfad) <= time() - $aelter_als_tage * 86400) {
+            is_dir($pfad) ? ordner_loeschen($pfad) : @unlink($pfad);
+        }
+    }
+}
+
+/** @return string[] Pfade, deren Name passt, alphabetisch */
+function dateien(string $ordner, string $muster): array
+{
+    return array_map(static fn (string $n): string => "$ordner/$n",
+        array_values(array_filter(scandir($ordner) ?: [], static fn (string $n): bool => preg_match($muster, $n) === 1)));
 }
 
 /** Loescht einen Ordner samt Inhalt; nur innerhalb des Fundkisten-Ordners. */

@@ -62,3 +62,10 @@ Funktionen, Aussehen, Kategorien und Regeln wie in der Python-Version. Zwei Unte
 - Verwaltung: `password_hash`, Sitzungscookie HttpOnly/SameSite=Strict, CSRF-Token, 15 Minuten Sperre je IP nach 5 Fehlversuchen.
 - `Referrer-Policy: no-referrer`, da der Team-Schlüssel in der Adresse steht. In den Zugriffsprotokollen des Hosters bleibt er sichtbar.
 - Zwischen Hochladen und Einrichtung könnte ein Fremder schneller sein. Die Anleitung sagt deshalb: direkt nach dem Hochladen einrichten.
+
+## Ergänzungen nach der Schlussprüfung
+- Einspielen gelingt auch über eine unlesbare Datenbank; deren Dateien bleiben 30 Tage im Datenordner. Der Zustand meldet unlesbare Einträge und fehlenden Team-Zugang.
+- Aufgehoben werden die letzten drei Stände vor dem Einspielen, höchstens 30 Tage; „Fundkiste komplett zurücksetzen“ löscht sie mit.
+- Enthält eine Sicherung Einträge jenseits der Aufbewahrungszeit, wird das automatische Löschen angehalten, bis in den Einstellungen eine Zeit gespeichert wird.
+- Beschädigte Fotos werden ausgelassen und gezählt, statt die ganze Sicherung abzulehnen.
+- Läuft PHP unter einem anderen Benutzer als FTP, gehören `passwort-vergessen.txt` und `wiederherstellen.zip` in den Hauptordner. Die Oberfläche nennt den richtigen Ordner; Apache liefert beide Dateien nicht aus.

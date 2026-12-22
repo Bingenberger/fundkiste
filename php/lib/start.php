@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 function starten(): void
 {
-    ini_set('display_errors', '0');
+    wenn_erlaubt('ini_set', 'display_errors', '0');
     header_remove('X-Powered-By');
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: no-referrer');     // der Team-Schluessel steht in der Adresse

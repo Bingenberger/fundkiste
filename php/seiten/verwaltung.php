@@ -85,10 +85,14 @@ kopf('Verwaltung · Fundkiste', ['verwaltung.css']);
         <input class="input" type="file" id="sicherung" name="sicherung" accept=".zip" required></div>
       <button class="btn btn-ghost" data-warten="Wird eingespielt …">Einspielen</button>
     </form>
-    <?php if (is_file(daten_ordner() . '/vor-dem-einspielen.zip')): ?>
+    <p class="v-text">Über <?= upload_grenze_mb() ?> MB: <?= h(grosse_sicherung_text()) ?></p>
+    <?php if ($staende = fruehere_staende()): ?>
     <h3>Doch die falsche Datei eingespielt?</h3>
-    <p class="v-text">Den Stand davor herunterladen und dann oben wieder einspielen.</p>
-    <form method="post" action="?verwaltung"><?= $csrf ?><button class="btn btn-ghost" name="aktion" value="vorherige_sicherung">Früheren Stand herunterladen</button></form>
+    <p class="v-text">Den Stand davor herunterladen und dann oben wieder einspielen. Frühere Stände werden nach 30 Tagen gelöscht.</p>
+    <?php foreach ($staende as $stand): ?>
+    <form class="v-stand" method="post" action="?verwaltung"><?= $csrf ?><input type="hidden" name="datei" value="<?= h(basename($stand)) ?>">
+      <button class="btn btn-ghost btn-sm" name="aktion" value="vorherige_sicherung">Stand vom <?= date('d.m.Y, H:i', (int) filemtime($stand)) ?> Uhr herunterladen</button></form>
+    <?php endforeach ?>
     <?php endif ?>
   </section>
 

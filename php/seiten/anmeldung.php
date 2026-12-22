@@ -19,7 +19,7 @@ kopf('Verwaltung · Fundkiste', ['verwaltung.css']);
     <summary>Passwort vergessen?</summary>
     <ol class="v-schritte">
       <li>Auf dem Computer eine Textdatei mit dem Namen <strong>passwort-vergessen.txt</strong> anlegen. Hinein kommt nur das neue Passwort (mindestens 10 Zeichen).</li>
-      <li>Die Datei mit dem FTP-Programm in den Ordner der Fundkiste laden, und zwar in den Unterordner, dessen Name mit <strong>daten-</strong> beginnt.</li>
+      <li>Die Datei mit dem FTP-Programm <?= h(ftp_ordner_text()) ?> laden.</li>
       <li>Diese Seite neu laden und mit dem neuen Passwort anmelden. Die Datei löscht sich dabei von selbst.</li>
     </ol>
   </details>

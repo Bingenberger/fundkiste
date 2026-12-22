@@ -16,10 +16,10 @@ function sitzung_starten(): void
     session_save_path($ordner);
     session_name('fundkiste');
     session_cache_limiter('');
-    ini_set('session.use_strict_mode', '1');
-    ini_set('session.gc_maxlifetime', '7200');
-    ini_set('session.gc_probability', '1');
-    ini_set('session.gc_divisor', '50');
+    wenn_erlaubt('ini_set', 'session.use_strict_mode', '1');
+    wenn_erlaubt('ini_set', 'session.gc_maxlifetime', '7200');
+    wenn_erlaubt('ini_set', 'session.gc_probability', '1');
+    wenn_erlaubt('ini_set', 'session.gc_divisor', '50');
     session_set_cookie_params([
         'path' => rtrim(dirname((string) $_SERVER['SCRIPT_NAME']), '/') . '/',
         'secure' => ist_https(), 'httponly' => true, 'samesite' => 'Strict',
@@ -36,7 +36,8 @@ function als_angemeldet_merken(): void
 
 function angemeldet(): bool
 {
-    return hash_equals((string) config()['passwort_hash'], (string) ($_SESSION['anmeldung'] ?? ''));
+    $hash = (string) (config()['passwort_hash'] ?? '');
+    return $hash !== '' && hash_equals($hash, (string) ($_SESSION['anmeldung'] ?? ''));
 }
 
 function csrf_token(): string
@@ -64,7 +65,7 @@ function anmelden(string $passwort): bool
     if ($eintrag['bis'] > $jetzt) {
         throw new EingabeFehler('Zu viele Fehlversuche. Bitte in 15 Minuten noch einmal versuchen.');
     }
-    $richtig = password_verify(trim($passwort), (string) config()['passwort_hash']);
+    $richtig = password_verify(trim($passwort), (string) (config()['passwort_hash'] ?? ''));
     if ($richtig) {
         unset($sperren[$ip]);
     } else {
@@ -86,11 +87,28 @@ function passwort_setzen(string $passwort): void
     config_speichern(['passwort_hash' => password_hash($passwort, PASSWORD_DEFAULT)] + config());
 }
 
+/**
+ * Ordner, in den der FTP-Benutzer Dateien legen kann. Laeuft PHP unter einem anderen Benutzer als FTP,
+ * ist der Datenordner fuer FTP gesperrt; dann zaehlt der Hauptordner der Fundkiste.
+ */
+function ftp_ordner(): string
+{
+    $daten = (string) daten_ordner();
+    return @fileowner(WURZEL . '/index.php') === @fileowner($daten) ? $daten : WURZEL;
+}
+
+/** Fuer Anleitungen: wohin die Datei gehoert. */
+function ftp_ordner_text(): string
+{
+    return ftp_ordner() === WURZEL ? 'in den Ordner der Fundkiste (dort, wo index.php liegt)'
+        : 'in den Ordner der Fundkiste und dort in den Unterordner, dessen Name mit „daten-“ beginnt';
+}
+
 /** Per FTP abgelegte Datei; Windows versteckt Endungen, daher gilt auch die doppelte ("x.txt.txt"). */
 function ftp_datei(string $name): ?string
 {
     foreach ([$name, $name . '.' . pathinfo($name, PATHINFO_EXTENSION)] as $kandidat) {
-        $pfad = daten_ordner() . "/$kandidat";
+        $pfad = ftp_ordner() . "/$kandidat";
         if (is_file($pfad)) {
             return $pfad;
         }
@@ -111,7 +129,8 @@ function vergessenes_passwort_uebernehmen(): ?array
             . ' Zeichen in einer Zeile. Am besten nur Buchstaben ohne Umlaute und Ziffern verwenden.'];
     }
     if (!@unlink($pfad)) {
-        return ['art' => 'fehler', 'text' => 'passwort-vergessen.txt kann nicht gelesen oder gelöscht werden. Bitte die Dateirechte auf 666 setzen.'];
+        return ['art' => 'fehler', 'text' => 'passwort-vergessen.txt lässt sich nicht löschen, daher wurde das Passwort nicht übernommen. '
+            . 'Bitte im FTP-Programm dem Ordner der Fundkiste die Dateirechte 775 geben und diese Seite neu laden.'];
     }
     passwort_setzen($passwort);
     @unlink(daten_ordner() . '/sperre.json');

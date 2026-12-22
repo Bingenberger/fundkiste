@@ -224,5 +224,6 @@ function alles_leeren(): never
     }
     db()->exec('DELETE FROM items');
     db()->exec('DELETE FROM requests');
+    kopien_loeschen(0);
     json_antwort(['ok' => true]);
 }

@@ -23,8 +23,7 @@ function verwaltung(): never
         } catch (EingabeFehler | BildFehler | SicherungFehler | SpeicherFehler $e) {
             $_SESSION['meldung'] = ['art' => 'fehler', 'text' => $e->getMessage()];
         } catch (UploadZuGross) {
-            $_SESSION['meldung'] = ['art' => 'fehler', 'text' => upload_zu_gross_text() . ' Eine größere Sicherung bitte per FTP unter dem Namen '
-                . 'wiederherstellen.zip in den Ordner ' . basename((string) daten_ordner()) . ' legen und diese Seite neu laden.'];
+            $_SESSION['meldung'] = ['art' => 'fehler', 'text' => upload_zu_gross_text() . ' ' . grosse_sicherung_text()];
         }
         verwaltung_neu_laden();
     }
@@ -66,13 +65,13 @@ function verwaltung_aktion(string $aktion): string
             } elseif (isset($_POST['logo_entfernen'])) {
                 $neu['logo'] = null;
             }
-            config_speichern($neu + config());
+            config_speichern($neu + ['loeschen_angehalten' => false] + config());
             return 'Gespeichert.';
         case 'neuer_link':
             team_key_neu();
             return 'Der neue Team-Link gilt ab sofort. Bitte den QR-Code neu drucken und den alten abhängen.';
         case 'passwort':
-            if (!password_verify(trim(text($_POST, 'bisher', 1000)), (string) config()['passwort_hash'])) {
+            if (!password_verify(trim(text($_POST, 'bisher', 1000)), (string) (config()['passwort_hash'] ?? ''))) {
                 throw new EingabeFehler('Das bisherige Passwort ist falsch.');
             }
             passwort_setzen(passwort_eingabe());
@@ -83,20 +82,22 @@ function verwaltung_aktion(string $aktion): string
             config_speichern(['letzte_sicherung' => time()] + config());
             zip_senden($zip, 'fundkiste-sicherung-' . date('Y-m-d') . '.zip', true);
         case 'vorherige_sicherung':
-            $zip = daten_ordner() . '/vor-dem-einspielen.zip';
-            if (!is_file($zip)) {
-                throw new EingabeFehler('Es gibt keinen früheren Stand.');
+            $staende = array_column(array_map(static fn (string $p): array => [basename($p), $p], fruehere_staende()), 1, 0);
+            $name = text($_POST, 'datei', 100) ?: (string) array_key_first($staende);
+            if (!isset($staende[$name])) {
+                throw new EingabeFehler('Es gibt keinen früheren Stand mit diesem Namen.');
             }
-            zip_senden($zip, 'fundkiste-vor-dem-einspielen.zip', false);
+            zip_senden($staende[$name], "fundkiste-$name", false);
         case 'einspielen':
             $datei = upload('sicherung') ?? throw new EingabeFehler('Bitte zuerst eine Sicherungsdatei auswählen.');
-            sicherung_einspielen($datei);
-            return 'Die Sicherung wurde eingespielt.';
+            return implode(' ', ['Die Sicherung wurde eingespielt.', ...sicherung_einspielen($datei)]);
         case 'einspielen_ftp':
             $datei = ftp_datei('wiederherstellen.zip') ?? throw new EingabeFehler('wiederherstellen.zip wurde nicht gefunden.');
-            sicherung_einspielen($datei);
-            @unlink($datei);
-            return 'Die Sicherung wurde eingespielt.';
+            $hinweise = sicherung_einspielen($datei);
+            if (!@unlink($datei)) {
+                $hinweise[] = 'Bitte die Datei wiederherstellen.zip jetzt per FTP löschen.';
+            }
+            return implode(' ', ['Die Sicherung wurde eingespielt.', ...$hinweise]);
         case 'abmelden':
             $_SESSION = [];
             session_regenerate_id(true);
@@ -108,7 +109,7 @@ function verwaltung_aktion(string $aktion): string
 function zip_senden(string $pfad, string $name, bool $danach_loeschen): never
 {
     session_write_close();
-    ignore_user_abort(true);
+    wenn_erlaubt('ignore_user_abort', true);
     while (ob_get_level()) {
         ob_end_clean();
     }
@@ -122,6 +123,34 @@ function zip_senden(string $pfad, string $name, bool $danach_loeschen): never
     exit;
 }
 
+function grosse_sicherung_text(): string
+{
+    return 'Eine größere Sicherung bitte in wiederherstellen.zip umbenennen, mit dem FTP-Programm ' . ftp_ordner_text()
+        . ' laden und diese Seite neu laden.';
+}
+
+/** Sind Eintraege und Team-Zugang lesbar? */
+function daten_pruefen(): array
+{
+    $db = $team = null;
+    try {
+        $gut = db()->query('PRAGMA quick_check')->fetchColumn() === 'ok';
+        schema_pruefen(db());
+    } catch (Throwable $e) {
+        $gut = false;
+        $db = $e instanceof SpeicherFehler ? $e->getMessage() . ' ' : null;
+    }
+    try {
+        team_key();
+    } catch (SpeicherFehler $e) {
+        $team = $e;
+    }
+    return [
+        pruefpunkt($gut, true, 'Die Einträge sind nicht lesbar', $db . 'Bitte unten die letzte Sicherung einspielen. Damit läuft die Fundkiste wieder.'),
+        pruefpunkt($team === null, true, 'Der Team-Zugang fehlt', 'Bitte unten einen neuen Team-Link erzeugen oder die letzte Sicherung einspielen.'),
+    ];
+}
+
 /** Nur was Aufmerksamkeit braucht. @return array<array{ok: bool, pflicht: bool, titel: string, hilfe: string}> */
 function zustand(): array
 {
@@ -129,6 +158,9 @@ function zustand(): array
     $zuletzt = $config['letzte_sicherung'];
     $alter = intdiv(time() - (int) ($zuletzt ?? $config['eingerichtet']), 86400);
     $punkte = [
+        ...daten_pruefen(),
+        pruefpunkt(empty($config['loeschen_angehalten']), false, 'Automatisches Löschen ist angehalten',
+            'Die eingespielte Sicherung enthielt ältere Einträge. Bitte unter „Einstellungen“ die gewünschte Zeit wählen und speichern.'),
         pruefpunkt(ist_https(), false, 'Verbindung nicht verschlüsselt', HILFE_HTTPS),
         pruefpunkt(ordner_beschreibbar((string) daten_ordner()), true, 'Speichern nicht möglich',
             'Der Ordner ' . basename((string) daten_ordner()) . ' braucht Schreibrechte, oder der Speicherplatz beim Hoster ist voll.'),

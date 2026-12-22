@@ -15,19 +15,21 @@ function einrichtung(): never
     $fehler = null;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
-            einrichten();
+            $hinweise = einrichten();
             als_angemeldet_merken();
-            seite('fertig');
+            seite('fertig', ['hinweise' => $hinweise]);
         } catch (EingabeFehler | BildFehler | SicherungFehler | SpeicherFehler $e) {
             $fehler = $e->getMessage();
         } catch (UploadZuGross) {
-            $fehler = upload_zu_gross_text();
+            $fehler = upload_zu_gross_text() . ' Falls es an der Sicherung liegt: bitte erst ohne Sicherung einrichten. '
+                . 'In der Verwaltung steht dann unter „Sicherung einspielen“, wie es mit großen Dateien geht.';
         }
     }
     seite('einrichtung', ['fehler' => $fehler, 'punkte' => webspace_pruefen()]);
 }
 
-function einrichten(): void
+/** @return string[] Hinweise zur eingespielten Sicherung */
+function einrichten(): array
 {
     if (upload_verworfen()) {
         throw new UploadZuGross();
@@ -37,11 +39,12 @@ function einrichten(): void
     $logo = upload('logo');
     $logo = $logo === null ? null : logo_als_png($logo);
     $sicherung = upload('sicherung');
+    $hinweise = [];
     $ordner = daten_anlegen($config, $passwort);
     if ($sicherung !== null) {
         try {
-            sicherung_einspielen($sicherung);
-            @unlink("$ordner/vor-dem-einspielen.zip");      // war nur die leere neue Fundkiste
+            $hinweise = sicherung_einspielen($sicherung);
+            kopien_loeschen(0);      // war nur die leere neue Fundkiste
         } catch (Throwable $e) {
             db_schliessen();
             ordner_loeschen($ordner);
@@ -51,11 +54,18 @@ function einrichten(): void
     if ($logo !== null) {
         config_speichern(logo_speichern($logo) + config());
     }
+    return $hinweise;
 }
 
 function upload_zu_gross_text(): string
 {
-    return 'Die Datei ist zu groß. Dieser Webspace nimmt höchstens ' . ini_get('upload_max_filesize') . 'B an.';
+    return 'Die Datei ist zu groß. Dieser Webspace nimmt höchstens ' . upload_grenze_mb() . ' MB an.';
+}
+
+function upload_grenze_mb(): int
+{
+    $grenzen = array_filter([ini_bytes((string) ini_get('upload_max_filesize')), ini_bytes((string) ini_get('post_max_size'))]);
+    return max(1, intdiv($grenzen ? min($grenzen) : 0, 1 << 20));
 }
 
 function schulname_eingabe(): string

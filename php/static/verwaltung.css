@@ -35,3 +35,5 @@
 .v-details .v-text { margin-top: 8px; }
 .v-schritte { padding-left: 20px; margin-top: 12px; font-size: .92rem; color: var(--ink-soft); }
 .v-schritte li { margin-bottom: 8px; }
+.v-stand { margin-bottom: 8px; }
+.v-kasten form + .v-text { margin-top: 14px; }

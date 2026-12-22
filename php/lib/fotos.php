@@ -51,7 +51,7 @@ function speicherlimit_anheben(): int
 {
     $limit = ini_bytes((string) ini_get('memory_limit'));
     if ($limit > 0 && $limit < 256 << 20) {
-        @ini_set('memory_limit', '256M');
+        wenn_erlaubt('ini_set', 'memory_limit', '256M');
         $limit = ini_bytes((string) ini_get('memory_limit'));
     }
     return $limit;

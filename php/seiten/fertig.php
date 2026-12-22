@@ -7,6 +7,8 @@ kopf('Fundkiste ist fertig', ['verwaltung.css']);
   <?= marke(config()) ?>
   <div class="v-meldung v-gut" role="status">Fertig! Die Fundkiste ist eingerichtet.</div>
 
+  <?php foreach ($hinweise as $hinweis): ?><div class="v-meldung v-hinweis"><?= h($hinweis) ?></div><?php endforeach ?>
+
   <section class="v-kasten">
     <h2>1. Für das Team</h2>
     <p class="v-text">Mit diesem QR-Code legen Lehrkräfte Fundstücke an. Bitte nur intern aufhängen, zum Beispiel im Lehrerzimmer.</p>

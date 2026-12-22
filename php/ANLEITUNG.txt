@@ -48,7 +48,8 @@ Was wird gebraucht?
 ---------------------
   1. Auf dem Computer eine Textdatei "passwort-vergessen.txt" anlegen und nur das
      neue Passwort hineinschreiben (mindestens 10 Zeichen, ohne Umlaute).
-  2. Die Datei per FTP in den Unterordner laden, dessen Name mit "daten-" beginnt.
+  2. Die Datei per FTP auf den Webspace laden. In welchen Ordner sie gehört, steht
+     auf der Anmeldeseite der Verwaltung unter "Passwort vergessen?".
   3. Die Verwaltung öffnen und mit dem neuen Passwort anmelden.
      Die Textdatei löscht sich von selbst.
 
@@ -61,6 +62,15 @@ Was wird gebraucht?
   Von der Python-Version: die Fundkiste anhalten, den Ordner "data" als ZIP
   packen und genauso auswählen.
 
+  Meldet die Seite, dass die Datei zu groß ist: erst ohne Sicherung einrichten. In
+  der Verwaltung steht dann unter "Sicherung einspielen", wie die Datei per FTP
+  übernommen wird.
+
+  Sind alte Einträge dabei, hält die Fundkiste das automatische Löschen an und sagt
+  das auch. Danach in den Einstellungen die gewünschte Zeit wählen.
+
+  Schulname, Logo und Passwort sind nicht in der Sicherung und werden neu eingegeben.
+
   Ausgehängte QR-Codes gelten nur weiter, wenn die Internetadresse gleich bleibt.
   Sonst in der Verwaltung den QR-Code neu drucken.
 
@@ -68,6 +78,8 @@ Was wird gebraucht?
 DATENSCHUTZ
 -----------
   Aus Fotos werden Standort- und Gerätedaten entfernt. Alte Einträge werden nach
-  der eingestellten Zeit gelöscht, sobald jemand die Fundkiste öffnet. Namen aus
+  der eingestellten Zeit gelöscht, sobald jemand die Fundkiste öffnet. Vor dem
+  Einspielen einer Sicherung wird der alte Stand aufgehoben und nach 30 Tagen
+  gelöscht. Heruntergeladene Sicherungen bitte selbst löschen. Namen aus
   Suchanzeigen und Abholmeldungen sieht nur das Team. Es werden keine Daten an
   andere Anbieter übertragen; Schriften liegen auf dem eigenen Webspace.

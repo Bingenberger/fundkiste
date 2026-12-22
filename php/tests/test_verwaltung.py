@@ -1,10 +1,11 @@
 import io
 import json
 import re
+import time
 import unittest
 import zipfile
 
-from basis import PASSWORT, Browser, Fundkiste, feld
+from basis import PASSWORT, WEB, Browser, Fundkiste, feld
 from test_speicher import ALT
 
 
@@ -228,9 +229,12 @@ class SicherungFehler(SicherungHilfe, Fundkiste):
         self.abgelehnt(self.packen(dateien=[db, ("photos/../../boese.php", "<?php")]), "keine Sicherung")
         self.assertEqual(self.b.get("boese.php").status, 404)
 
-    def test_php_im_fotoordner_wird_abgelehnt(self):
+    def test_kaputtes_foto_wird_uebersprungen(self):
         db = self.alte_dateien(ALT)[0]
-        self.abgelehnt(self.packen(dateien=[db, ("photos/x.jpg", "<?php echo 1;")]), "beschädigt")
+        r = self.einspielen(self.packen(dateien=[db, ("photos/x.jpg", "<?php echo 1;"), ("photos/leer.jpg", b""), ("photos/gut.jpg", self.bild(9, 9))]))
+        self.assertIn("eingespielt", r.text)
+        self.assertIn("2 beschädigte Fotos", r.text)
+        self.assertEqual(self.sh(f"ls {self.ordner}/photos").decode().split(), ["gut.jpg"])
 
     def test_defekte_db(self):
         self.abgelehnt(self.packen(dateien=[("fundkiste.db", b"SQLite format 3\0" + b"x" * 5000)]), "beschädigt")
@@ -274,6 +278,128 @@ class SicherungFehler(SicherungHilfe, Fundkiste):
         r = self.b.post("", felder, {"sicherung": ("s.zip", roh)})
         self.assertIn("Fertig!", r.text)
         self.assertEqual(self.bestand(), vorher)
+
+    def test_einspielen_ueber_defekte_datenbank(self):
+        self.fund()
+        vorher = self.bestand()
+        roh = self.herunterladen()
+        self.sh(f"rm {self.ordner}/team_key.txt; head -c 9000 /dev/urandom > {self.ordner}/fundkiste.db; echo x > {self.ordner}/fundkiste.db-journal")
+        r = self.b.get("?verwaltung").text
+        self.assertIn("Einträge sind nicht lesbar", r)
+        self.assertIn("Team-Zugang fehlt", r)
+        r = self.einspielen(roh)
+        self.assertIn("eingespielt", r.text)
+        self.assertEqual(self.bestand(), vorher)
+        self.assertIn("fundkiste.db", self.sh(f"ls {self.ordner}/beschaedigt-*/").decode().split())
+        self.assertNotIn("fundkiste.db-journal", self.sh(f"ls {self.ordner}").decode().split())
+        self.assertNotIn("nicht lesbar", self.b.get("?verwaltung").text)
+
+    def test_mehrmals_einspielen_behaelt_urspruenglichen_stand(self):
+        roh = self.herunterladen()
+        self.fund("nur hier")
+        self.einspielen(roh)
+        self.einspielen(roh)
+        namen = re.findall(r'name="datei" value="([^"]+)"', self.b.get("?verwaltung").text)
+        self.assertEqual(len(namen), 2)
+        inhalte = [self.aktion("vorherige_sicherung", datei=n).body for n in namen]
+        self.assertEqual([sum("photos/" in x for x in zipfile.ZipFile(io.BytesIO(i)).namelist()) for i in inhalte], [0, 1])
+        for _ in range(3):
+            self.einspielen(roh)
+        self.assertEqual(len(self.sh(f"ls {self.ordner} | grep vor-dem").split()), 3)
+        self.assertIn("keinen früheren Stand", self.aktion("vorherige_sicherung", datei="../config.php").text)
+
+    def test_fruehere_staende_verfallen(self):
+        roh = self.herunterladen()
+        self.einspielen(roh)
+        self.sh(f"cd {self.ordner} && cp fundkiste.db fundkiste-vor-update.db && mkdir beschaedigt-x && touch beschaedigt-x/a")
+        alte = f"cd {self.ordner} && ls -d vor-dem* fundkiste-vor* beschaedigt* 2>/dev/null | wc -l"
+        self.sh(f"cd {self.ordner} && touch -d '2 hours ago' aufgeraeumt")
+        self.b.get("")
+        self.assertEqual(self.sh(alte).strip(), b"3")
+        self.php('$c=config(); $c["aufbewahrung"]=0; config_speichern($c);')
+        self.sh(f"cd {self.ordner} && touch -d '31 days ago' vor-dem* fundkiste-vor* beschaedigt-x && touch -d '2 hours ago' aufgeraeumt")
+        self.b.get("")
+        self.assertEqual(self.sh(alte).strip(), b"0")
+        self.einspielen(roh)
+        self.b.post("index.php?r=/api/reset", headers={"X-Team-Key": self.key})
+        self.assertEqual(self.sh(alte).strip(), b"0")
+
+    def test_alte_eintraege_verschwinden_nicht_sofort(self):
+        alt = ALT.replace("2099", "2020")
+        roh = self.packen(dateien=self.alte_dateien(alt))
+        r = self.einspielen(roh)
+        self.assertIn("nie löschen", r.text)
+        self.sh(f"touch -d '2 hours ago' {self.ordner}/aufgeraeumt")
+        self.assertEqual(len(self.b.get("index.php?r=/api/items").json()), 1)
+        self.assertIn("Automatisches Löschen ist angehalten", self.b.get("?verwaltung").text)
+        self.aktion("einstellungen", schule="S", aufbewahrung="60")
+        self.assertNotIn("angehalten", self.b.get("?verwaltung").text)
+        self.sh(f"touch -d '2 hours ago' {self.ordner}/aufgeraeumt")
+        self.assertEqual(self.b.get("index.php?r=/api/items").json(), [])
+
+    def test_umzug_ohne_team_schluessel_weist_darauf_hin(self):
+        roh = self.packen(dateien=self.alte_dateien(ALT.replace("2099", "2020")))
+        self.sh("rm -rf daten-*")
+        r = self.b.post("", {"aktion": "einrichten", "schule": "Umzug", "aufbewahrung": "60", "passwort": PASSWORT, "passwort2": PASSWORT},
+                        {"sicherung": ("s.zip", roh)})
+        self.assertIn("Fertig!", r.text)
+        self.assertIn("QR-Codes neu drucken", r.text)
+        self.assertIn("nie löschen", r.text)
+
+
+class Hoster(Hilfe, Fundkiste):
+    """Eigenheiten mancher Webspaces."""
+
+    def konfigurieren(self, ini):
+        self.sh("cat > /usr/local/etc/php/conf.d/zz-test.ini", eingabe=ini.encode(), root=True)
+        self.sh("apache2ctl graceful", root=True)
+        soll = ini.split("=")[0].strip()
+        for _ in range(50):
+            time.sleep(0.1)
+            if self.b.get("ini.php?" + soll).text.strip() == ini.split("=")[1].split("\n")[0].strip():
+                return
+        self.fail("PHP-Einstellung kommt nicht an")
+
+    def setUp(self):
+        super().setUp()
+        self.sh("cat > ini.php", eingabe=b"<?php echo ini_get(key($_GET));")
+        self.addCleanup(self.sh, "rm -f /usr/local/etc/php/conf.d/zz-test.ini; apache2ctl graceful; chown www-data /var/www/html/index.php", root=True)
+
+    def test_gesperrte_funktionen(self):
+        self.konfigurieren("disable_functions=set_time_limit,ignore_user_abort,ini_set")
+        self.assertEqual(self.b.get("").status, 200)
+        self.anmelden()
+        self.fund()
+        r = self.aktion("sicherung")
+        self.assertEqual(r.headers["Content-Type"], "application/zip")
+        self.assertIn("eingespielt", self.aktion("einspielen", {"sicherung": ("s.zip", r.body)}).text)
+
+    def test_grenze_und_ftp_weg_bei_der_einrichtung(self):
+        self.konfigurieren("upload_max_filesize=64M\npost_max_size=8M")
+        self.sh("rm -rf daten-*")
+        r = self.b.post("", {"schule": "x"}, {"sicherung": ("s.zip", b"\0" * (9 << 20))})
+        self.assertIn("höchstens 8 MB", r.text)
+        self.assertIn("ohne Sicherung einrichten", r.text)
+
+    def test_ftp_benutzer_ohne_zugriff_auf_datenordner(self):
+        self.sh(f"echo -n 'neu-per-ftp-1' > {WEB}/passwort-vergessen.txt")
+        self.assertNotIn("neue Passwort gilt", self.b.get("?verwaltung").text)   # gleicher Benutzer: nur der Datenordner zaehlt
+        self.assertEqual(self.b.get("passwort-vergessen.txt").status, 403)
+        self.sh(f"chown root {WEB}/index.php", root=True)
+        self.assertIn("neue Passwort gilt", self.b.get("?verwaltung").text)
+        self.assertEqual(self.sh("ls | grep -c vergessen || true").strip(), b"0")
+        self.assertIn("Team-Zugang", self.anmelden("neu-per-ftp-1").text)
+        self.fund()
+        self.sh("cat > wiederherstellen.zip", eingabe=self.aktion("sicherung").body)
+        self.assertEqual(self.b.get("wiederherstellen.zip").status, 403)
+        self.assertIn("eingespielt", self.aktion("einspielen_ftp").text)
+        self.assertEqual(self.sh("ls | grep -c wiederher || true").strip(), b"0")
+
+    def test_geleertes_passwort_oeffnet_nicht(self):
+        self.php('$c=config(); $c["passwort_hash"]=""; config_speichern($c);')
+        self.assertIn('value="anmelden"', self.b.get("?verwaltung").text)
+        self.php('$c=config(); unset($c["passwort_hash"]); config_speichern($c);')
+        self.assertIn('value="anmelden"', self.b.get("?verwaltung").text)
 
 
 if __name__ == "__main__":
