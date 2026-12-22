@@ -1,4 +1,4 @@
-# Baut bei jedem Versions-Tag das ZIP fuer normalen Webspace und haengt es an das GitHub-Release.
+# Baut bei jedem Versions-Tag das ZIP fuer normalen Webspace und haengt es mit dem Handbuch an das GitHub-Release.
 # Unabhaengig vom Container-Image (release-image.yml).
 name: Webspace-ZIP
 
@@ -29,4 +29,5 @@ jobs:
           set -eu
           gh release view "${GITHUB_REF_NAME}" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1 \
             || gh release create "${GITHUB_REF_NAME}" -R "${GITHUB_REPOSITORY}" --verify-tag --title "${GITHUB_REF_NAME}" --notes ""
-          gh release upload "${GITHUB_REF_NAME}" src/php/build/fundkiste-webspace.zip -R "${GITHUB_REPOSITORY}" --clobber
+          gh release upload "${GITHUB_REF_NAME}" src/php/build/fundkiste-webspace.zip \
+            src/docs/handbuch/fundkiste-handbuch.pdf src/docs/handbuch/fundkiste-handbuch.docx -R "${GITHUB_REPOSITORY}" --clobber

@@ -18,7 +18,9 @@ Für Schulen mit gewöhnlichem Webspace gibt es eine PHP-Version mit denselben F
 hochladen, Adresse öffnen, Schulname und Passwort eintragen. Verwaltet wird alles im Browser.
 
 - ZIP: `fundkiste-webspace.zip` beim jeweiligen Release, oder selbst bauen mit `sh php/bauen.sh`
-- Anleitung für Schulen: [php/ANLEITUNG.txt](php/ANLEITUNG.txt)
+- Handbuch für Eltern, Team und Verwaltung: [PDF](docs/handbuch/fundkiste-handbuch.pdf) ·
+  [Word, bearbeitbar](docs/handbuch/fundkiste-handbuch.docx)
+- Kurzanleitung: [php/ANLEITUNG.txt](php/ANLEITUNG.txt)
 - Tests (Docker nötig): `php/tests/alle.sh`, andere PHP-Version mit `PHP_VERSION=8.4 php/tests/alle.sh`
 
 `style.css`, `icons.js`, `eltern.js` und `team.js` kommen beim Bauen aus `static/` und gelten für beide Versionen.
