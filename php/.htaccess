@@ -1,0 +1,6 @@
+# Nur Komfort: Die Fundkiste laeuft auch ohne diese Datei.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+# Ausgehaengte QR-Codes der Python-Version (/team/SCHLUESSEL) weiter annehmen
+RewriteRule ^team/([^/]+)(/qr)?/?$ index.php?alt=$1 [L]
+</IfModule>
