@@ -183,3 +183,9 @@ Die Kategorien sind die einzige Quelle der Wahrheit in `app.py`
 und – falls gewünscht – ein passendes Icon in `static/icons.js` (Objekt `ICONS`)
 hinterlegen. Frontend und Datenbank ziehen automatisch nach.
 ```
+
+## Lizenz
+
+[MIT-Lizenz](LICENSE): Die Digitale Fundkiste darf kostenlos genutzt, angepasst und weitergegeben werden.
+Eigene Lizenzen haben die Schriften Nunito und Plus Jakarta Sans (SIL Open Font License, Texte in `static/fonts/`)
+und der QR-Code-Baustein `php/static/qrcode.js` von Kazuhiko Arase (MIT).

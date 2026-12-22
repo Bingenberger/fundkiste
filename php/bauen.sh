@@ -7,6 +7,7 @@ rm -rf build
 Z=build/fundkiste
 mkdir -p "$Z/static"
 cp -R index.php .htaccess .user.ini ANLEITUNG.txt lib seiten "$Z/"
+cp ../LICENSE "$Z/LIZENZ.txt"
 cp -R static/. "$Z/static/"
 cp -R ../static/fonts "$Z/static/"
 for f in schriften.css style.css icons.js eltern.js team.js; do cp "../static/$f" "$Z/static/$f"; done
