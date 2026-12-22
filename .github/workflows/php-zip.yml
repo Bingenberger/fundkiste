@@ -1,0 +1,32 @@
+# Baut bei jedem Versions-Tag das ZIP fuer normalen Webspace und haengt es an das GitHub-Release.
+# Unabhaengig vom Container-Image (release-image.yml).
+name: Webspace-ZIP
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout tagged commit
+        run: |
+          set -eu
+          git init -q src
+          git -C src fetch -q --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+          git -C src checkout -q FETCH_HEAD
+      - name: Build and test
+        run: sh src/php/tests/alle.sh
+      - name: Attach to release
+        run: |
+          set -eu
+          gh release view "${GITHUB_REF_NAME}" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1 \
+            || gh release create "${GITHUB_REF_NAME}" -R "${GITHUB_REPOSITORY}" --verify-tag --title "${GITHUB_REF_NAME}" --notes ""
+          gh release upload "${GITHUB_REF_NAME}" src/php/build/fundkiste-webspace.zip -R "${GITHUB_REPOSITORY}" --clobber

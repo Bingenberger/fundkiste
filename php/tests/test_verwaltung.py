@@ -137,7 +137,7 @@ class Verwaltung(Hilfe, Fundkiste):
         self.assertEqual(self.b.get("?team=" + self.schluessel()).status, 200)
 
 
-class Sicherung(Hilfe, Fundkiste):
+class SicherungHilfe(Hilfe):
     def setUp(self):
         super().setUp()
         self.anmelden()
@@ -166,6 +166,8 @@ class Sicherung(Hilfe, Fundkiste):
                 """@copy("/tmp/alt/q.db-wal","/tmp/alt/fundkiste.db-wal");'""")
         return [(n, self.sh("cat /tmp/alt/" + n)) for n in (["fundkiste.db", "fundkiste.db-wal"] if wal else ["fundkiste.db"])]
 
+
+class Sicherung(SicherungHilfe, Fundkiste):
     def test_sicherung_rundreise(self):
         self.fund("eins")
         self.fund("zwei", foto=False)
@@ -212,6 +214,8 @@ class Sicherung(Hilfe, Fundkiste):
         self.assertEqual(self.b.get(fund["photo"]).body, foto)
         self.assertEqual(self.b.get("index.php?r=/api/requests").json()[0]["text"], "Mütze")
 
+
+class SicherungFehler(SicherungHilfe, Fundkiste):
     def abgelehnt(self, roh, text):
         self.fund()
         vorher = self.bestand()

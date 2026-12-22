@@ -12,6 +12,20 @@ Cloud, keine Konten. Läuft auf demselben Ubuntu wie deine Schulbefragung.
 
 ---
 
+## Auf normalem Webspace (PHP, ohne eigenen Server)
+
+Für Schulen mit gewöhnlichem Webspace gibt es eine PHP-Version mit denselben Funktionen: ZIP entpacken, per FTP
+hochladen, Adresse öffnen, Schulname und Passwort eintragen. Verwaltet wird alles im Browser.
+
+- ZIP: `fundkiste-webspace.zip` beim jeweiligen Release, oder selbst bauen mit `sh php/bauen.sh`
+- Anleitung für Schulen: [php/ANLEITUNG.txt](php/ANLEITUNG.txt)
+- Tests (Docker nötig): `php/tests/alle.sh`, andere PHP-Version mit `PHP_VERSION=8.4 php/tests/alle.sh`
+
+`style.css`, `icons.js`, `eltern.js` und `team.js` kommen beim Bauen aus `static/` und gelten für beide Versionen.
+Änderungen am Serverteil (`app.py`) und an `templates/` müssen in `php/` nachgezogen werden.
+
+---
+
 ## Schnellstart (zum Ausprobieren)
 
 ```bash
